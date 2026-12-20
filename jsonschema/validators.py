@@ -396,6 +396,17 @@ def create(
                         error.schema_path.appendleft(k)
                     yield error
 
+        def _evolve_in_subresource(self, schema):
+            """
+            Evolve to a subschema, with references resolving in its scope.
+            """
+            resolver = self._resolver
+            if schema is not True and schema is not False:
+                resolver = resolver.in_subresource(
+                    specification.create_resource(schema),
+                )
+            return self.evolve(schema=schema, _resolver=resolver)
+
         def descend(
             self,
             instance,
@@ -420,11 +431,9 @@ def create(
 
             if self._ref_resolver is not None:
                 evolved = self.evolve(schema=schema)
+            elif resolver is None:
+                evolved = self._evolve_in_subresource(schema)
             else:
-                if resolver is None:
-                    resolver = self._resolver.in_subresource(
-                        specification.create_resource(schema),
-                    )
                 evolved = self.evolve(schema=schema, _resolver=resolver)
 
             for k, v in applicable_validators(schema):

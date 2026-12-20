@@ -2366,6 +2366,84 @@ class TestReferencing(TestCase):
                 validator.validate(12)
         self.assertFalse(w)
 
+    def test_refs_resolve_against_a_subschema_id_in_contains(self):
+        schema = {
+            "$defs": {"x": {"type": "string"}},
+            "contains": {
+                "$id": "https://example.com/inner",
+                "$defs": {"x": {"type": "integer"}},
+                "$ref": "#/$defs/x",
+            },
+        }
+        validator = validators.Draft202012Validator(schema)
+
+        self.assertEqual(
+            (validator.is_valid([1]), validator.is_valid(["s"])),
+            (True, False),
+        )
+
+    def test_refs_resolve_against_a_subschema_id_in_not(self):
+        schema = {
+            "$defs": {"x": {"type": "string"}},
+            "not": {
+                "$id": "https://example.com/inner",
+                "$defs": {"x": {"type": "integer"}},
+                "$ref": "#/$defs/x",
+            },
+        }
+        validator = validators.Draft202012Validator(schema)
+
+        self.assertEqual(
+            (validator.is_valid(1), validator.is_valid("s")),
+            (False, True),
+        )
+
+    def test_refs_resolve_against_a_subschema_id_in_if(self):
+        schema = {
+            "$defs": {"x": {"type": "string"}},
+            "if": {
+                "$id": "https://example.com/inner",
+                "$defs": {"x": {"type": "integer"}},
+                "$ref": "#/$defs/x",
+            },
+            "then": True,
+            "else": False,
+        }
+        validator = validators.Draft202012Validator(schema)
+
+        self.assertEqual(
+            (validator.is_valid(1), validator.is_valid("s")),
+            (True, False),
+        )
+
+    def test_refs_resolve_against_a_subschema_id_in_later_oneof_branch(self):
+        schema = {
+            "$defs": {"x": {"type": "string"}},
+            "oneOf": [
+                {"const": 1},
+                {
+                    "$id": "https://example.com/inner",
+                    "$defs": {"x": {"type": "integer"}},
+                    "$ref": "#/$defs/x",
+                },
+            ],
+        }
+        validator = validators.Draft202012Validator(schema)
+
+        self.assertFalse(validator.is_valid(1))
+
+    def test_pointer_refs_resolve_against_a_subschema_id(self):
+        schema = {
+            "prefixItems": [True],
+            "contains": {
+                "$id": "https://example.com/inner",
+                "$ref": "#/prefixItems/0/$defs/x",
+                "prefixItems": [{"$defs": {"x": True}}],
+            },
+        }
+
+        self.assertTrue(validators.Draft202012Validator(schema).is_valid([0]))
+
 
 class TestRefResolver(TestCase):
     base_uri = ""

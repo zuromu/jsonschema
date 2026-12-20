@@ -98,7 +98,7 @@ def contains(validator, contains, instance, schema):
     min_contains = schema.get("minContains", 1)
     max_contains = schema.get("maxContains", len(instance))
 
-    contains_validator = validator.evolve(schema=contains)
+    contains_validator = validator._evolve_in_subresource(contains)
 
     for each in instance:
         if contains_validator.is_valid(each):
@@ -367,7 +367,7 @@ def oneOf(validator, oneOf, instance, schema):
     more_valid = [
         each
         for _, each in subschemas
-        if validator.evolve(schema=each).is_valid(instance)
+        if validator._evolve_in_subresource(each).is_valid(instance)
     ]
     if more_valid:
         more_valid.append(first_valid)
@@ -376,13 +376,13 @@ def oneOf(validator, oneOf, instance, schema):
 
 
 def not_(validator, not_schema, instance, schema):
-    if validator.evolve(schema=not_schema).is_valid(instance):
+    if validator._evolve_in_subresource(not_schema).is_valid(instance):
         message = f"{instance!r} should not be valid under {not_schema!r}"
         yield ValidationError(message)
 
 
 def if_(validator, if_schema, instance, schema):
-    if validator.evolve(schema=if_schema).is_valid(instance):
+    if validator._evolve_in_subresource(if_schema).is_valid(instance):
         if "then" in schema:
             then = schema["then"]
             yield from validator.descend(instance, then, schema_path="then")
