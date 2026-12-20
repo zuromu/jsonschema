@@ -1,4 +1,5 @@
 from collections.abc import Mapping, MutableMapping, Sequence
+from math import isnan
 from urllib.parse import urlsplit
 import re
 
@@ -164,16 +165,6 @@ def _uniq_key(element):
 
     Returns `_UNSUPPORTED` when an element cannot be canonically hashed.
     """
-    # NaN never equals itself, so it can't be deduplicated via hashing.
-    # Some custom container equality implementations can also raise here
-    # (e.g. mappings containing unhashable keys), in which case we fall back
-    # to brute force as well.
-    try:
-        if element != element:  # noqa: PLR0124 -- NaN detection
-            return _UNSUPPORTED
-    except TypeError:
-        return _UNSUPPORTED
-
     element = unbool(element, true=_TRUE, false=_FALSE)
 
     # Tagged tuples ("scalar"/"sequence"/"mapping", ...) prevent hash
@@ -199,6 +190,21 @@ def _uniq_key(element):
         except TypeError:
             # Unhashable mapping key — fall back to brute force.
             return _UNSUPPORTED
+
+    if isinstance(element, float) and isnan(element):
+        # NaN never equals itself, but `equal` treats an object as equal to
+        # itself (it compares by identity first), so key NaNs by identity to
+        # keep that behavior without falling back to brute force.
+        return "nan", id(element)
+
+    # Some custom equality implementations can raise when an element is
+    # compared with itself (e.g. mappings containing unhashable keys), in
+    # which case we fall back to brute force as well.
+    try:
+        if element != element:  # noqa: PLR0124 -- incomparable detection
+            return _UNSUPPORTED
+    except TypeError:
+        return _UNSUPPORTED
 
     try:
         hash(element)

@@ -178,17 +178,31 @@ class TestUniq(TestCase):
         self.assertFalse(uniq([Unhashable(1), Unhashable(1)]))
         self.assertTrue(uniq([Unhashable(1), Unhashable(2)]))
 
-    def test_nan_falls_back(self):
+    def test_nan_compares_by_identity(self):
         self.assertFalse(uniq([nan, nan]))
         self.assertTrue(uniq([nan, -nan]))
 
-    def test_sequence_with_nan_falls_back(self):
+    def test_sequence_with_nan(self):
         self.assertFalse(uniq([[nan], [nan]]))
         self.assertTrue(uniq([[nan], [-nan]]))
 
-    def test_mapping_with_nan_falls_back(self):
+    def test_mapping_with_nan(self):
         self.assertFalse(uniq([{"x": nan}, {"x": nan}]))
         self.assertTrue(uniq([{"x": nan}, {"x": -nan}]))
+
+    def test_nan_does_not_use_equality_fallback(self):
+        class CountingNaN(float):
+            comparisons = 0
+
+            def __eq__(self, other):
+                type(self).comparisons += 1
+                return False
+
+            __hash__ = float.__hash__
+
+        one, two = CountingNaN(nan), CountingNaN(nan)
+        self.assertTrue(uniq([one, two]))
+        self.assertEqual(CountingNaN.comparisons, 0)
 
     def test_nested_bool_and_int_differ(self):
         # Exercises the _TRUE/_FALSE sentinels through recursion.
